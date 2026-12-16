@@ -1,0 +1,33 @@
+organizer-admin-settings,organizer-admin-nav{display:block}
+organizer-admin-settings[hidden],organizer-admin-nav[hidden]{display:none!important}
+.org-admin-setting{width:100%;text-align:left;color:inherit;display:flex;align-items:center;gap:12px;min-height:52px;background:transparent;border:none;font:inherit;cursor:pointer}
+.org-admin-glyph{font-size:21px;color:var(--sub);width:24px;text-align:center}
+.org-admin-setting-name{flex:1}
+.org-admin-chevron{color:var(--sub);font-size:22px}
+.org-admin-panel{display:grid;gap:12px;padding:4px 14px 16px}
+.org-admin-toolbar,.org-admin-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.org-admin-btn{border:1px solid var(--line);background:var(--card);color:inherit;padding:9px 13px;font:inherit;min-height:40px;border-radius:10px;cursor:pointer}
+.org-admin-btn.primary{background:var(--pc);border-color:var(--p);font-weight:600;color:var(--opc)}
+.org-admin-btn:disabled{opacity:.45;cursor:default}
+.org-admin-btn:focus-visible,.org-admin-input:focus-visible,.org-admin-setting:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.org-admin-card,.org-admin-form{border:1px solid var(--line);padding:14px;display:grid;gap:10px;background:var(--card);border-radius:12px;overflow-wrap:anywhere}
+.org-admin-user-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.org-admin-state{font-size:.78em;border-radius:8px;padding:4px 8px;border:1px solid var(--line)}
+.org-admin-state.active{color:inherit}
+.org-admin-state.blocked{font-weight:600}
+.org-admin-meta,.org-admin-notice{font-size:.88em;color:var(--sub);margin:0}
+.org-admin-error{font-size:.9em;color:var(--err);margin:0}
+.org-admin-error:empty{display:none}
+.org-admin-form h3{font-size:1.05em;margin:0}
+.org-admin-field{display:grid;gap:5px;font-size:.9em}
+.org-admin-input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;min-width:0;font:inherit}
+.org-admin-nav-button{width:100%}
+
+.org-admin-input{-webkit-user-select:text;user-select:text}
+organizer-account-settings,organizer-account-nav{display:block}
+organizer-account-settings[hidden]{display:none!important}
+.org-account-row-copy{display:grid;gap:3px;flex:1}
+.org-account-remember{display:flex;align-items:center;gap:8px;padding:5px 0}
+organizer-private-vault{display:block}
+organizer-private-vault[hidden]{display:none!important}
+.org-vault-code{display:block;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
