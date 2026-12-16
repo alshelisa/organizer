@@ -88,3 +88,11 @@
 }
 @media(prefers-reduced-motion:reduce){.desktop-saved::after{display:none}.screen.slide{animation:none!important}}
 @media(max-width:859px){.nav button.desktop-settings-nav{display:none}}
+
+/* PC 1.5: every wrapped title line receives its own strike. */
+.desktop-task-title.is-complete{color:var(--sub);text-decoration:line-through;text-decoration-thickness:2px}
+.desktop-due-overlay{align-items:center;padding:16px}
+.desktop-due-dialog{max-width:380px}
+.desktop-due-dialog>label{display:grid;gap:6px;margin:12px 0;font-weight:600}
+.desktop-due-dialog input{display:block;width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--outline2);border-radius:8px;background:var(--bg);color:var(--on)}
+.desktop-due-dialog input:focus-visible{outline:2px solid var(--p);outline-offset:2px}
