@@ -146,7 +146,7 @@ function schedule(replica,{interval=90000,onState=()=>{},online=()=>true,timers=
   if(stopped||running)return;
   if(!online()){onState({phase:'offline'});later(interval);return;}
   running=true;try{onState({phase:'syncing'});const r=await replica.cycle();if(stopped)return;failures=0;onState({phase:'ready',...r});later(r.pending?1000:interval);}
-  catch(e){if(stopped)return;failures++;onState({phase:e.message==='SESSION_CHANGED'?'locked':'retry',code:String(e.code??e.message)});later(Math.min(300000,interval*2**Math.min(failures,4)));}
+  catch(e){if(stopped)return;failures++;onState({phase:e.message==='SESSION_CHANGED'?'locked':'retry',code:String(e.code??e.message)});later(['LOCAL_BUSY','STALE_LOCAL_MODEL','SYNC_OTHER_TAB'].includes(e.message)?2000:Math.min(300000,interval*2**Math.min(failures,4)));}
   finally{running=false;}
  }
  return {start(){later(0);},wake(){later(0);},stop(){stopped=true;timers.clearTimeout(timer);replica.close();}};

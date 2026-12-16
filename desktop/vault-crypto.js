@@ -25,9 +25,17 @@
   }
   const aes=async key=>subtle.importKey('raw',bytes(key,32),{name:'AES-GCM'},false,['encrypt','decrypt']);
   const params=(nonce,aad)=>({name:'AES-GCM',iv:nonce,additionalData:aad,tagLength:128});
-  async function create(ownerId){
+  async function passwordCode(ownerId,password){
+    if(!id(ownerId)||typeof password!=='string'||!password)fail();
+    const raw=utf8(password);try{
+      const material=await subtle.importKey('raw',raw,'PBKDF2',false,['deriveBits']);
+      const secret=new Uint8Array(await subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf8('myorganizer/v2/account-wrap\n'+ownerId),iterations:600000},material,256));
+      try{return 'MO1-'+encode(secret);}finally{secret.fill(0);}
+    }finally{raw.fill(0);}
+  }
+  async function create(ownerId,code){
     if(!id(ownerId))fail();
-    const keyId=g.crypto.randomUUID(), key=random(32), secret=random(32), salt=random(32), nonce=random(12);
+    const keyId=g.crypto.randomUUID(), key=random(32), secret=code?decode(code.slice(4),32):random(32), salt=random(32), nonce=random(12);
     const context=wrapContext(ownerId,keyId);
     try{
       const k=await wrapKey(secret,salt,context);
@@ -52,5 +60,5 @@
     if(!exact(expected,identityFields)||!exact(e,envelopeFields)||e.v!==1||!identityFields.every(f=>expected[f]===e[f]))fail();
     return new Uint8Array(await subtle.decrypt(params(decode(e.nonce,12),recordContext(expected)),await aes(key),decode(e.ciphertext,16,MAX+16)));
   }
-  g.OrganizerVaultCrypto=Object.freeze({create,recover,encryptRecord,decryptRecord,MAX_PLAINTEXT_BYTES:MAX});
+  g.OrganizerVaultCrypto=Object.freeze({create,recover,passwordCode,encryptRecord,decryptRecord,MAX_PLAINTEXT_BYTES:MAX});
 })(globalThis);

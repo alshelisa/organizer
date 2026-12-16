@@ -99,6 +99,9 @@
         catch{throw new ApiError('STORAGE');}
       }
       if(serial!==generation||!unlocked)throw new ApiError('NOT_AUTHENTICATED');
+      const code=await window.OrganizerVaultCrypto.passwordCode(candidate.user.id,password);
+      if(serial!==generation||!unlocked)throw new ApiError('NOT_AUTHENTICATED');
+      window.OrganizerPrivateVault.acceptLoginSecret(candidate.user.id,code);
       session=candidate;candidateCache=candidate;pending=true;changeState('signed-in');return profile();
     }catch(e){
       if(candidate)void call(candidate,'POST','/v1/logout').catch(()=>{});

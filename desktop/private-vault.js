@@ -2,10 +2,10 @@
 (function(g){
   'use strict';
   const accounts=g.OrganizerAccounts,crypto=g.OrganizerVaultCrypto,codec=g.OrganizerSnapshotCodec;
-  const events=new EventTarget();let store,active=null,draft=null,epoch=0,busy=false,sync=null,syncState={phase:"paused"};
+  const events=new EventTarget();let store,active=null,draft=null,epoch=0,busy=false,sync=null,syncState={phase:"paused"},loginSecret=null,initializing=false,lastSuccess=null;
   const emit=()=>events.dispatchEvent(new Event('change'));
   function stopSync(){if(sync){sync.scheduler?.stop();sync.replica?.close();sync.journal?.close();sync=null;}syncState={phase:"paused"};}
-  function wipe(){stopSync();epoch++;if(active)active.key.fill(0);if(draft)draft.masterKey.fill(0);active=draft=null;emit();}
+  function wipe(){stopSync();epoch++;loginSecret=null;lastSuccess=null;if(active)active.key.fill(0);if(draft)draft.masterKey.fill(0);active=draft=null;emit();}
   accounts.subscribe(()=>{const p=accounts.profile();if(!p||active&&active.owner!==p.id||draft&&draft.manifest.ownerId!==p.id)wipe();else {emit();queueMicrotask(resumeLive);}});
   function context(){const p=accounts.profile();if(!p||!store)throw Error('NOT_AUTHENTICATED');const e=epoch;return {owner:p.id,valid:()=>epoch===e&&accounts.profile()?.id===p.id};}
   function check(ctx){if(!ctx.valid())throw Error('SESSION_CHANGED');}
@@ -73,10 +73,39 @@
       sync={replica,journal,scheduler};scheduler.start();return true;
     }catch(e){replica.close();journal.close();throw e;}finally{key.fill(0);bytes?.fill(0);}
   });}
+  function setState(phase,code){syncState={phase,code,lastSuccess};emit();}
   async function resumeLive(){
-    if(!store?.liveAdapter||busy||sync||!accounts.profile())return;
-    try{const ctx=context();if(await store.liveEnabled()!==ctx.owner||!ctx.valid()||busy||sync)return;await startLive(false);}catch{/* Unavailable key or storage: prompt through existing settings. */}
+    if(!store?.liveAdapter||busy||sync||initializing||!accounts.profile())return;
+    initializing=true;
+    try{
+      const ctx=context();await bound(ctx);
+      setState('preparing');
+      await exclusive(async()=>{
+        let mode=await status();check(ctx);
+        if(mode==='ready')return;
+        const code=loginSecret?.owner===ctx.owner?loginSecret.code:null;
+        if(!code)throw Error('LOGIN_AGAIN');
+        if(mode==='new'){
+          const created=await crypto.create(ctx.owner,code);
+          try{await accounts.vaultManifest(created.manifest);}
+          catch(e){if((e.code||e.message)!=='VAULT_KEY_EXISTS')throw e;}
+          finally{created.masterKey.fill(0);}
+        }
+        const m=await accounts.vaultManifest();check(ctx);
+        if(!m)throw Error('NO_KEY');
+        let key;try{key=await crypto.recover(ctx.owner,m,code);}catch{throw Error('LEGACY_KEY');}
+        await cache(ctx,m,key);
+      });
+      if(await store.binding()!==ctx.owner||await store.snapshotStale()!==false)await stage(true);
+      check(ctx);
+      await startLive(true);loginSecret=null;
+    }catch(e){
+      const code=e.code||e.message;
+      setState(['LOGIN_AGAIN','LEGACY_KEY','OTHER_ACCOUNT'].includes(code)?'attention':'retry',code);
+    }finally{initializing=false;}
   }
+  g.setInterval?.(()=>{if(!sync&&syncState.phase!=='attention')void resumeLive();},15000)?.unref?.();
+  g.addEventListener?.('online',()=>{if(sync)sync.scheduler?.wake?.();else void resumeLive();});
   async function startLive(confirmed){return exclusive(async()=>{
     const ctx=context();await bound(ctx);
     if(await status()!=='ready'||!active)throw Error('NO_KEY');check(ctx);
@@ -91,14 +120,14 @@
     key.fill(0);
     const live=new g.OrganizerLiveSync.LiveSync({owner:ctx.owner,keyId,device,replica,adapter:store.liveAdapter,current:ctx.valid});
     const proxy={cycle:()=>g.navigator?.locks?g.navigator.locks.request('organizer-live-sync:'+ctx.owner,{ifAvailable:true},lock=>{if(!lock)throw Error('SYNC_OTHER_TAB');return live.cycle();}):Promise.reject(Error('WEB_LOCKS_REQUIRED')),close:()=>live.close()};
-    const scheduler=g.OrganizerSyncEngine.schedule(proxy,{online:()=>g.navigator?.onLine!==false,onState:s=>{syncState=s;emit();}});
+    const scheduler=g.OrganizerSyncEngine.schedule(proxy,{online:()=>g.navigator?.onLine!==false,onState:s=>{if(s.phase==='ready'&&s.pending===0&&!(s.blocked>0))lastSuccess=Date.now();syncState={...s,lastSuccess};emit();}});
     sync={replica,journal,scheduler};scheduler.start();return true;
   });}
   async function pauseLive(){const ctx=context();stopSync();await store.enableLive(null,ctx.valid);emit();}
   g.OrganizerPrivateVault=Object.freeze({
     configure(adapter){if(store)throw Error('Already configured');store=adapter;},
     subscribe(fn){events.addEventListener('change',fn);return()=>events.removeEventListener('change',fn);},
-    status:()=>exclusive(status),prepare,commit,recover,stage,startPreparedSync,startLive,pauseLive,stopSync(){stopSync();emit();},syncState:()=>({...syncState}),
+    acceptLoginSecret(owner,code){loginSecret={owner,code};},retry:resumeLive,status:()=>exclusive(status),prepare,commit,recover,stage,startPreparedSync,startLive,pauseLive,stopSync(){stopSync();emit();},syncState:()=>({...syncState}),
     dropDraft(){if(draft)draft.masterKey.fill(0);draft=null;},
     async beforeVaultChange(){wipe();await store?.removeKey();},
     busy:()=>busy
