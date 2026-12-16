@@ -101,7 +101,15 @@ class LiveSync {
     current={...before,[field]:meta};
     await this.adapter.commit(before,current,()=>!this.closed&&this.current());
    }
-   const outcome=await this.replica.cycle();this.guard();
+   let outcome=await this.replica.cycle();this.guard();
+   const bindingId=await E.stableId('myorganizer/v1/local',this.owner,this.owner,'shared-binding-v1');
+   if(!(await this.replica.view()).some(r=>r.id===bindingId)){
+    const shared=this.adapter.read()?.shared;
+    if(this.adapter.canApply()&&shared?.code&&!shared.moved&&!shared.removed&&/^[a-f0-9]{32}$/.test(shared.memberId)){
+     this.guard();await this.replica.queue(bindingId,{v:1,kind:'meta',deleted:false,value:{code:shared.code,memberId:shared.memberId}});
+     outcome=await this.replica.cycle();this.guard();
+    }
+   }
    if(this.adapter.read()!==current||!this.adapter.canApply())fail('STALE_LOCAL_MODEL');
    const view=await this.replica.view(),next=clone(current),nextMeta=metadata(current,this.owner,this.keyId);
    next.trash??=[];const rows=modelRows(next);
@@ -141,6 +149,10 @@ class LiveSync {
    }
    next[field]=nextMeta;
    this.guard();if(JSON.stringify(next)!==JSON.stringify(current))await this.adapter.commit(current,next,()=>!this.closed&&this.current());
+   const binding=remote.get(bindingId);
+   if(binding&&!binding.pending&&binding.payload.kind==='meta'&&!binding.payload.deleted&&this.adapter.canApply()){
+    this.guard();await this.adapter.restoreShared?.(binding.payload.value,()=>!this.closed&&this.current()&&this.adapter.canApply());
+   }
    return {...outcome,applied:changes,blocked:plan.blocked.length};
   }finally{this.running=false;}
  }

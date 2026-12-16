@@ -139,7 +139,7 @@ class Replica{
  });}
  view(){return this.serial(async()=>{const s=await this.read();return Object.entries(s.records).map(([id,r])=>({id,revision:r.rev,payload:clone(r.desired??r.base),pending:!!(r.pending||r.desired)})).filter(x=>x.payload);});}
 }
-function schedule(replica,{interval=90000,onState=()=>{},online=()=>true,timers=g}={}){
+function schedule(replica,{interval=30000,onState=()=>{},online=()=>true,timers=g}={}){
  let stopped=false,timer=null,running=false,failures=0;
  function later(ms){if(!stopped){timers.clearTimeout(timer);timer=timers.setTimeout(tick,ms);}}
  async function tick(){
